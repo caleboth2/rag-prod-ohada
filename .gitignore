@@ -1,0 +1,33 @@
+# Secrets et variables d'environnement
+.env
+.env.*
+!.env.example
+
+# Environnement Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Caches tests & linting
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+
+# Données RAG volumineuses, bases vectorielles et caches modèles
+qdrant_storage/
+data/raw/
+data/processed/
+data/archive/
+models/
+*.db
+*.sqlite3
+
+# Logs, OS & éditeur
+*.log
+.DS_Store
+Thumbs.db
+.vscode/

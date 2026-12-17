@@ -1,0 +1,42 @@
+[project]
+name = "rag-prod-ohada"
+version = "0.1.0"
+description = "Moteur RAG hybride industriel (vLLM/TEI/Qdrant) avec citations vérifiées et Evals automatisés"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "openai>=1.55.0,<2.0.0",
+    "httpx>=0.27.2",
+    "pydantic>=2.9.0",
+    "pydantic-settings>=2.6.0",
+    "qdrant-client>=1.12.0",
+    "fastembed>=0.4.2",
+    "pypdf>=7.4.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "respx>=0.21.1",
+    "ruff>=0.7.0",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+
+[project.optional-dependencies]
+ingest = [
+    "docling>=2.15.0",
+]

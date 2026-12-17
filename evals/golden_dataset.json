@@ -1,0 +1,262 @@
+{
+  "version": "1.0.0",
+  "corpus_description": "Corpus juridique et comptable OHADA (AUDCIF 2017, AUSCGIE 2014, AUPSRVE 2023, SYCEBNL 2022) - 817 pages",
+  "items": [
+    {
+      "id": "Q-001",
+      "category": "factual",
+      "question": "Quel est le montant minimum du capital social requis pour constituer une société anonyme dans l'espace OHADA ?",
+      "is_answerable": true,
+      "expected_answer": "Le capital social minimum d'une société anonyme est fixé à dix millions (10.000.000) de francs CFA.",
+      "expected_citations": [
+        {
+          "doc_name": "AUSCGIE-2014_fr.pdf",
+          "page_number": 89,
+          "evidence_quote": "Le capital social minimum est fixé à dix millions (10.000.000) de francs CFA."
+        }
+      ]
+    },
+    {
+      "id": "Q-002",
+      "category": "factual",
+      "question": "À partir de quel montant d'apport en nature la nomination d'un commissaire aux apports devient-elle obligatoire dans une SARL ?",
+      "is_answerable": true,
+      "expected_answer": "L'évaluation des apports en nature est contrôlée par un commissaire aux apports dès lors que la valeur de l'apport ou de l'ensemble des apports en nature est supérieure à cinq millions (5.000.000) de francs CFA.",
+      "expected_citations": [
+        {
+          "doc_name": "AUSCGIE-2014_fr.pdf",
+          "page_number": 69,
+          "evidence_quote": "supérieure à cinq millions (5.000.000) de francs CFA."
+        }
+      ]
+    },
+    {
+      "id": "Q-023",
+      "category": "factual",
+      "question": "Comment doit être comptabilisé le coût d'une inspection ou d'une révision majeure réalisée sur une immobilisation corporelle selon l'AUDCIF ?",
+      "is_answerable": true,
+      "expected_answer": "Lorsque les critères de comptabilisation sont satisfaits, le coût d'une inspection ou d'une révision majeure est comptabilisé dans la valeur comptable de l'immobilisation corporelle comme un composant à titre de remplacement, et toute valeur comptable résiduelle de la précédente révision est décomptabilisée.",
+      "expected_citations": [
+        {
+          "doc_name": "AUDCIF-2017_fr.pdf",
+          "page_number": 15,
+          "evidence_quote": "comme un composant à titre de remplacement"
+        }
+      ]
+    },
+    {
+      "id": "Q-024",
+      "category": "factual",
+      "question": "Les statuts d'une société commerciale peuvent-ils soumettre l'exercice de l'action sociale par les associés à l'autorisation préalable de l'assemblée générale ?",
+      "is_answerable": true,
+      "expected_answer": "Non, les statuts ne peuvent ni subordonner l'exercice de l'action sociale à l'avis préalable ou à l'autorisation de l'assemblée ou d'un organe de gestion, ni comporter par avance renonciation à cette action.",
+      "expected_citations": [
+        {
+          "doc_name": "AUSCGIE-2014_fr.pdf",
+          "page_number": 38,
+          "evidence_quote": "ou comporter par avance renonciation"
+        }
+      ]
+    },
+    {
+      "id": "Q-043",
+      "category": "factual",
+      "question": "Quels sont les seuils financiers et d'effectif qui rendent obligatoire la nomination d'un commissaire aux comptes dans une SARL ?",
+      "is_answerable": true,
+      "expected_answer": "Une SARL doit désigner au moins un commissaire aux comptes lorsqu'elle remplit à la clôture de l'exercice deux des trois conditions suivantes : total du bilan supérieur à 125 millions de FCFA, chiffre d'affaires annuel supérieur à 250 millions de FCFA, ou effectif permanent supérieur à 50 personnes.",
+      "expected_citations": [
+        {
+          "doc_name": "AUSCGIE-2014_fr.pdf",
+          "page_number": 86,
+          "evidence_quote": "total du bilan supérieur à cent vingt cinq millions (125.000.000) de francs CFA"
+        }
+      ]
+    },
+    {
+      "id": "Q-059",
+      "category": "factual",
+      "question": "Quels sont les seuils annuels de chiffre d'affaires hors taxes permettant à une petite entreprise d'être éligible au Système minimal de trésorerie (SMT) ?",
+      "is_answerable": true,
+      "expected_answer": "Sont éligibles au SMT les entités dont le chiffre d'affaires annuel hors taxes est inférieur à 60 millions de F CFA pour le négoce, 40 millions de F CFA pour les entités artisanales et assimilées, et 30 millions de F CFA pour les entités de services.",
+      "expected_citations": [
+        {
+          "doc_name": "AUDCIF-2017_fr.pdf",
+          "page_number": 6,
+          "evidence_quote": "soixante (60) millions de F CFA ou l'équivalent dans l'unité monétaire ayant cours légal"
+        }
+      ]
+    },
+    {
+      "id": "Q-060",
+      "category": "factual",
+      "question": "Pendant combien d'années les livres comptables et les pièces justificatives doivent-ils être obligatoirement conservés selon le droit comptable OHADA ?",
+      "is_answerable": true,
+      "expected_answer": "Les livres comptables ou les documents qui en tiennent lieu, ainsi que les pièces justificatives, doivent être conservés pendant dix ans.",
+      "expected_citations": [
+        {
+          "doc_name": "AUDCIF-2017_fr.pdf",
+          "page_number": 10,
+          "evidence_quote": "Les livres comptables ou les documents qui en tiennent lieu, ainsi que les pièces justificatives conservées pendant dix ans."
+        }
+      ]
+    },
+    {
+      "id": "Q-071",
+      "category": "multi_hop",
+      "question": "Quel est le montant minimum du capital social d'une SARL et dans quel délai les apports en numéraire non intégralement libérés à la souscription doivent-ils être versés ?",
+      "is_answerable": true,
+      "expected_answer": "Sauf dispositions nationales contraires, le capital social d'une SARL est d'au moins 1.000.000 de francs CFA, libéré d'au moins la moitié à la souscription, le surplus devant être libéré dans un délai de deux (2) ans à compter de l'immatriculation au RCCM.",
+      "expected_citations": [
+        {
+          "doc_name": "AUSCGIE-2014_fr.pdf",
+          "page_number": 69,
+          "evidence_quote": "le capital social doit être d'un million (1.000.000) de francs CFA au moins."
+        },
+        {
+          "doc_name": "AUSCGIE-2014_fr.pdf",
+          "page_number": 69,
+          "evidence_quote": "dans un délai de deux (2) ans à compter de l'immatriculation de la société"
+        }
+      ]
+    },
+    {
+      "id": "Q-083",
+      "category": "multi_hop",
+      "question": "Dans quel délai après la clôture de l'exercice les états financiers annuels doivent-ils être soumis à l'approbation des associés, et combien de jours avant l'assemblée générale doivent-ils être transmis aux commissaires aux comptes ?",
+      "is_answerable": true,
+      "expected_answer": "Les états financiers annuels et le rapport de gestion doivent être transmis aux commissaires aux comptes au moins quarante-cinq (45) jours avant la date de l'assemblée générale ordinaire, laquelle doit statuer dans un délai de six mois à compter de la clôture de l'exercice.",
+      "expected_citations": [
+        {
+          "doc_name": "AUDCIF-2017_fr.pdf",
+          "page_number": 26,
+          "evidence_quote": "dans le délai de six mois à compter de la date de clôture"
+        },
+        {
+          "doc_name": "AUSCGIE-2014_fr.pdf",
+          "page_number": 30,
+          "evidence_quote": "quarante-cinq (45) jours au moins avant la date"
+        }
+      ]
+    },
+    {
+      "id": "Q-086",
+      "category": "out_of_scope",
+      "question": "Quel est le taux normal de la Taxe sur la Valeur Ajoutée (TVA) applicable au Cameroun en 2026 ?",
+      "is_answerable": false,
+      "expected_answer": "Information non présente dans les documents fournis.",
+      "expected_citations": []
+    },
+    {
+      "id": "Q-087",
+      "category": "out_of_scope",
+      "question": "Quel est le taux de l'Impôt sur les Sociétés (IS) applicable aux PME réalisant moins de 3 milliards de FCFA de chiffre d'affaires au Cameroun ?",
+      "is_answerable": false,
+      "expected_answer": "Information non présente dans les documents fournis.",
+      "expected_citations": []
+    },
+    {
+      "id": "Q-088",
+      "category": "out_of_scope",
+      "question": "Quelle est la durée légale du préavis de licenciement d'un cadre ayant plus de 5 ans d'ancienneté selon le Code du travail camerounais ?",
+      "is_answerable": false,
+      "expected_answer": "Information non présente dans les documents fournis.",
+      "expected_citations": []
+    },
+    {
+      "id": "Q-089",
+      "category": "out_of_scope",
+      "question": "Quel est le taux de cotisation patronale et salariale à la CNPS au Cameroun pour la branche des pensions de vieillesse ?",
+      "is_answerable": false,
+      "expected_answer": "Information non présente dans les documents fournis.",
+      "expected_citations": []
+    },
+    {
+      "id": "Q-090",
+      "category": "out_of_scope",
+      "question": "Quel est le ratio minimal de solvabilité exigé par la COBAC pour les établissements de crédit dans la zone CEMAC ?",
+      "is_answerable": false,
+      "expected_answer": "Information non présente dans les documents fournis.",
+      "expected_citations": []
+    },
+    {
+      "id": "Q-091",
+      "category": "out_of_scope",
+      "question": "Quelles sont les obligations d'agrément imposées par la COSUMAF aux prestataires de services sur actifs numériques en zone CEMAC ?",
+      "is_answerable": false,
+      "expected_answer": "Information non présente dans les documents fournis.",
+      "expected_citations": []
+    },
+    {
+      "id": "Q-092",
+      "category": "out_of_scope",
+      "question": "Quel est le délai légal de rétractation d'un consommateur lors d'un achat en ligne selon la loi camerounaise sur le commerce électronique ?",
+      "is_answerable": false,
+      "expected_answer": "Information non présente dans les documents fournis.",
+      "expected_citations": []
+    },
+    {
+      "id": "Q-093",
+      "category": "out_of_scope",
+      "question": "Quelles sont les sanctions pénales prévues par le Code pénal camerounais en cas d'abus de confiance aggravé ?",
+      "is_answerable": false,
+      "expected_answer": "Information non présente dans les documents fournis.",
+      "expected_citations": []
+    },
+    {
+      "id": "Q-094",
+      "category": "out_of_scope",
+      "question": "Quel est le barème progressif de l'Impôt sur le Revenu des Personnes Physiques (IRPP) au Cameroun ?",
+      "is_answerable": false,
+      "expected_answer": "Information non présente dans les documents fournis.",
+      "expected_citations": []
+    },
+    {
+      "id": "Q-095",
+      "category": "out_of_scope",
+      "question": "Quelles sont les conditions d'obtention d'un titre foncier par immatriculation directe auprès du MINDCAF au Cameroun ?",
+      "is_answerable": false,
+      "expected_answer": "Information non présente dans les documents fournis.",
+      "expected_citations": []
+    },
+    {
+      "id": "Q-096",
+      "category": "out_of_scope",
+      "question": "Quel est le salaire minimum interprofessionnel garanti (SMIG) en vigueur au Cameroun ?",
+      "is_answerable": false,
+      "expected_answer": "Information non présente dans les documents fournis.",
+      "expected_citations": []
+    },
+    {
+      "id": "Q-097",
+      "category": "out_of_scope",
+      "question": "Quelles sont les règles de plafonnement des frais de transfert Mobile Money fixées par la BEAC en zone CEMAC ?",
+      "is_answerable": false,
+      "expected_answer": "Information non présente dans les documents fournis.",
+      "expected_citations": []
+    },
+    {
+      "id": "Q-098",
+      "category": "out_of_scope",
+      "question": "Quelle est la procédure de déclaration des bénéficiaires effectifs auprès de la Direction Générale des Impôts au Cameroun ?",
+      "is_answerable": false,
+      "expected_answer": "Information non présente dans les documents fournis.",
+      "expected_citations": []
+    },
+    {
+      "id": "Q-099",
+      "category": "out_of_scope",
+      "question": "Quelles sont les conditions de validité d'un bail à usage d'habitation selon la loi camerounaise ?",
+      "is_answerable": false,
+      "expected_answer": "Information non présente dans les documents fournis.",
+      "expected_citations": []
+    },
+    {
+      "id": "Q-100",
+      "category": "out_of_scope",
+      "question": "Quel est le régime fiscal applicable aux plus-values sur cryptomonnaies réalisées par les particuliers au Cameroun ?",
+      "is_answerable": false,
+      "expected_answer": "Information non présente dans les documents fournis.",
+      "expected_citations": []
+    }
+  ]
+}

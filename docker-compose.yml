@@ -1,0 +1,93 @@
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.13.4
+    container_name: ohada-qdrant
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - ohada-net
+
+  rag-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: rag-prod-ohada:0.1.0
+    container_name: ohada-rag-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Surcharge l'URL locale par le nom DNS du service Docker
+      QDRANT_URL: http://qdrant:6333
+      APP_ENV: production
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data:ro
+      - ./evals:/app/evals
+    depends_on:
+      qdrant:
+        condition: service_healthy
+    networks:
+      - ohada-net
+
+  # ============================================================================
+  # PROFIL OPTIONNEL : Déploiement 100 % Souverain On-Premise (Serveur GPU)
+  # Activation : docker compose --profile on-prem-gpu up -d
+  # ============================================================================
+  vllm:
+    image: vllm/vllm-openai:latest
+    container_name: ohada-vllm
+    profiles: ["on-prem-gpu"]
+    runtime: nvidia
+    environment:
+      - HUGGING_FACE_HUB_TOKEN=${HF_TOKEN:-}
+    command: >
+      --model Qwen/Qwen2.5-14B-Instruct
+      --served-model-name Qwen/Qwen2.5-14B-Instruct
+      --max-model-len 8192
+      --gpu-memory-utilization 0.85
+    ports:
+      - "8001:8000"
+    networks:
+      - ohada-net
+
+  tei-embed:
+    image: ghcr.io/huggingface/text-embeddings-inference:1.6
+    container_name: ohada-tei-embed
+    profiles: ["on-prem-gpu"]
+    runtime: nvidia
+    command: --model-id BAAI/bge-m3 --port 80
+    ports:
+      - "8002:80"
+    networks:
+      - ohada-net
+
+  tei-rerank:
+    image: ghcr.io/huggingface/text-embeddings-inference:1.6
+    container_name: ohada-tei-rerank
+    profiles: ["on-prem-gpu"]
+    runtime: nvidia
+    command: --model-id BAAI/bge-reranker-v2-m3 --port 80
+    ports:
+      - "8003:80"
+    networks:
+      - ohada-net
+
+volumes:
+  qdrant_data:
+    driver: local
+
+networks:
+  ohada-net:
+    driver: bridge
