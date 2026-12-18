@@ -2,8 +2,6 @@ import json
 
 import httpx
 import pytest
-from src.generation.generator import INSUFFICIENT_CONTEXT_MESSAGE
-from src.generation.schemas import ConfidenceStatus, RAGResponse, VerifiedCitation
 
 from src.api.main import (
     app,
@@ -13,6 +11,8 @@ from src.api.main import (
     get_vector_store,
 )
 from src.core.config import Settings
+from src.generation.generator import INSUFFICIENT_CONTEXT_MESSAGE
+from src.generation.schemas import ConfidenceStatus, RAGResponse, VerifiedCitation
 from src.retrieval.retriever import RetrievalMode, RetrievalResult, RetrievedChunk
 
 

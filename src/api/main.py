@@ -7,12 +7,12 @@ from contextlib import asynccontextmanager
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from openai import OpenAIError
-from src.generation.generator import GroundedRAGGenerator
-from src.generation.schemas import RAGResponse
 
 from src.api.schemas import HealthResponse, QueryRequest
 from src.core.config import Settings, get_settings
 from src.core.inference import IndustrialInferenceClient
+from src.generation.generator import GroundedRAGGenerator
+from src.generation.schemas import RAGResponse
 from src.retrieval.retriever import HybridRerankRetriever
 from src.retrieval.vector_store import OhadaVectorStore
 

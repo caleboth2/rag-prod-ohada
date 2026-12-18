@@ -1,22 +1,21 @@
+from __future__ import annotations
+
 import gc
 import logging
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from docling.datamodel.accelerator_options import AcceleratorDevice, AcceleratorOptions
-from docling.datamodel.base_models import InputFormat
-from docling.datamodel.pipeline_options import PdfPipelineOptions
-from docling.document_converter import DocumentConverter, PdfFormatOption
-from docling_core.types.doc import DocItemLabel, TableItem
 from pypdf import PdfReader
 
 from src.ingestion.models import DocumentChunk, ParsedBlock
 
+if TYPE_CHECKING:
+    from docling.document_converter import DocumentConverter
+
 logger = logging.getLogger(__name__)
 
 ARTICLE_PATTERN = re.compile(r"^(Article\s+\d+(?:-\d+)?)\b", re.IGNORECASE)
-IGNORED_LABELS = {DocItemLabel.PAGE_HEADER, DocItemLabel.PAGE_FOOTER}
-HEADING_LABELS = {DocItemLabel.TITLE, DocItemLabel.SECTION_HEADER}
 
 
 def build_docling_converter(num_threads: int = 4) -> DocumentConverter:
@@ -25,6 +24,17 @@ def build_docling_converter(num_threads: int = 4) -> DocumentConverter:
     - OCR désactivé (corpus numérique natif validé)
     - Reconnaissance de structure des tableaux activée (crucial pour SYSCOHADA)
     """
+    try:
+        from docling.datamodel.accelerator_options import AcceleratorDevice, AcceleratorOptions
+        from docling.datamodel.base_models import InputFormat
+        from docling.datamodel.pipeline_options import PdfPipelineOptions
+        from docling.document_converter import DocumentConverter, PdfFormatOption
+    except ImportError as exc:
+        raise ImportError(
+            "Le module 'docling' est requis pour le parsing PDF. "
+            "Installe l'extra d'ingestion avec : uv sync --extra ingest"
+        ) from exc
+
     pipeline_options = PdfPipelineOptions()
     pipeline_options.do_ocr = False
     pipeline_options.do_table_structure = True
@@ -51,6 +61,17 @@ def extract_blocks_from_pdf(
     Extrait les blocs structurés d'un PDF par tranches de `batch_size` pages
     afin de maintenir une empreinte mémoire faible (< 1.5 Go RAM).
     """
+    try:
+        from docling_core.types.doc import DocItemLabel, TableItem
+    except ImportError as exc:
+        raise ImportError(
+            "Le module 'docling-core' est requis pour l'extraction PDF. "
+            "Installe l'extra d'ingestion avec : uv sync --extra ingest"
+        ) from exc
+
+    ignored_labels = {DocItemLabel.PAGE_HEADER, DocItemLabel.PAGE_FOOTER}
+    heading_labels = {DocItemLabel.TITLE, DocItemLabel.SECTION_HEADER}
+
     reader = PdfReader(str(pdf_path))
     total_pages = len(reader.pages)
     del reader
@@ -76,7 +97,7 @@ def extract_blocks_from_pdf(
 
         for item, _level in doc.iterate_items():
             label = getattr(item, "label", None)
-            if label in IGNORED_LABELS:
+            if label in ignored_labels:
                 continue
 
             prov_list = getattr(item, "prov", None) or []
@@ -101,7 +122,7 @@ def extract_blocks_from_pdf(
             if not raw_text:
                 continue
 
-            is_heading = label in HEADING_LABELS
+            is_heading = label in heading_labels
             blocks.append(
                 ParsedBlock(
                     text=raw_text,
@@ -175,7 +196,9 @@ def build_chunks_from_blocks(
 
         combined = "\n".join(buffer).strip()
         if len(combined) >= 25:
-            sub_parts = _split_long_text(combined, max_chars=max_chars, overlap_chars=overlap_chars)
+            sub_parts = _split_long_text(
+                combined, max_chars=max_chars, overlap_chars=overlap_chars
+            )
             for part in sub_parts:
                 chunks.append(
                     DocumentChunk.create(
