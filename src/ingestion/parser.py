@@ -17,6 +17,98 @@ logger = logging.getLogger(__name__)
 
 ARTICLE_PATTERN = re.compile(r"^(Article\s+\d+(?:-\d+)?)\b", re.IGNORECASE)
 
+_ORDINAL = (
+    r"(?:PR[ÉE]LIMINAIRE|UNIQUE|PREMI[ÈE]RE?|DEUXI[ÈE]ME|TROISI[ÈE]ME|"
+    r"QUATRI[ÈE]ME|CINQUI[ÈE]ME|SIXI[ÈE]ME|\d+(?:er|e|ème)?|"
+    r"(?-i:X{1,3}(?:IX|IV|V?I{0,3})?|IX|IV|V?I{1,3}|V))"
+)
+
+_HEADING_LEVEL_PATTERNS: list[tuple[int, re.Pattern[str]]] = [
+    (
+        0,
+        re.compile(
+            rf"^(?:PARTIE\s+{_ORDINAL}|"
+            r"(?:PREMI[ÈE]RE|DEUXI[ÈE]ME|TROISI[ÈE]ME|QUATRI[ÈE]ME)\s+PARTIE)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (1, re.compile(rf"^LIVRE\s+{_ORDINAL}\b", re.IGNORECASE)),
+    (2, re.compile(rf"^TITRE\s+{_ORDINAL}\b", re.IGNORECASE)),
+    (3, re.compile(rf"^SOUS-TITRE\s+{_ORDINAL}\b", re.IGNORECASE)),
+    (4, re.compile(rf"^CHAPITRE\s+{_ORDINAL}\b", re.IGNORECASE)),
+    (5, re.compile(rf"^SECTION\s+{_ORDINAL}\b", re.IGNORECASE)),
+    (6, re.compile(rf"^SOUS-SECTION\s+{_ORDINAL}\b", re.IGNORECASE)),
+    (7, re.compile(rf"^(?:PARAGRAPHE|§)\s*{_ORDINAL}\b", re.IGNORECASE)),
+]
+
+
+class _LegalBreadcrumbTracker:
+    """Maintient le fil d'Ariane hiérarchique (Partie › Livre › ... › Section)."""
+
+    def __init__(
+        self,
+        default: str = "Préambule / Dispositions générales",
+        max_level_chars: int = 90,
+        max_total_chars: int = 320,
+    ) -> None:
+        self._default = default
+        self._max_level_chars = max_level_chars
+        self._max_total_chars = max_total_chars
+        self._levels: dict[int, str] = {}
+        self._pending_bare_level: int | None = None
+
+    @staticmethod
+    def match_structural_level(line: str) -> tuple[int, bool] | None:
+        """Retourne (niveau, is_bare) si la ligne est un titre juridique OHADA."""
+        for level, pattern in _HEADING_LEVEL_PATTERNS:
+            match = pattern.match(line)
+            if match:
+                remainder = line[match.end() :].strip(" \t:-–—.")
+                return level, len(remainder) == 0
+        return None
+
+    def _clean(self, text: str) -> str:
+        return " ".join(text.split())[: self._max_level_chars]
+
+    def update_structural(self, level: int, line: str, is_bare: bool) -> None:
+        for existing in list(self._levels):
+            if existing >= level:
+                del self._levels[existing]
+        self._levels[level] = self._clean(line)
+        self._pending_bare_level = level if is_bare else None
+
+    def can_attach_subtitle(self, line: str, is_heading: bool, is_table: bool) -> bool:
+        if self._pending_bare_level is None or is_table:
+            return False
+        if is_heading:
+            return True
+        return len(line) <= 120 and not line.endswith((".", ";"))
+
+    def attach_subtitle(self, line: str) -> None:
+        if self._pending_bare_level is None:
+            return
+        lvl = self._pending_bare_level
+        prefix = self._levels.get(lvl, "").rstrip(" :-–—")
+        subtitle = " ".join(line.split())
+        combined = f"{prefix} - {subtitle}" if prefix else subtitle
+        self._levels[lvl] = combined[: self._max_level_chars]
+        self._pending_bare_level = None
+
+    def update_generic(self, line: str) -> None:
+        self._pending_bare_level = None
+        self._levels[8] = self._clean(line)
+
+    def clear_pending(self) -> None:
+        self._pending_bare_level = None
+
+    def format_breadcrumb(self) -> str:
+        if not self._levels:
+            return self._default
+        parts = [self._levels[lvl] for lvl in sorted(self._levels)]
+        while len(parts) > 2 and len(" › ".join(parts)) > self._max_total_chars:
+            parts.pop(0)
+        return " › ".join(parts)[: self._max_total_chars]
+
 
 def build_docling_converter(num_threads: int = 4) -> DocumentConverter:
     """
@@ -132,7 +224,6 @@ def extract_blocks_from_pdf(
                 )
             )
 
-        # Libération explicite de la mémoire entre deux tranches
         del result
         del doc
         gc.collect()
@@ -152,7 +243,6 @@ def _split_long_text(text: str, max_chars: int, overlap_chars: int) -> list[str]
     while start < text_len:
         end = min(start + max_chars, text_len)
         if end < text_len:
-            # Cherche la fin de phrase ou l'espace le plus proche avant la limite
             split_pos = text.rfind(". ", start + max_chars // 2, end)
             if split_pos == -1:
                 split_pos = text.rfind(" ", start + max_chars // 2, end)
@@ -180,10 +270,10 @@ def build_chunks_from_blocks(
     Regroupe les blocs extraits en chunks cohérents par section et article juridique :
     - Ne coupe jamais un article court en deux.
     - Conserve le numéro de page physique exact du début de l'unité.
-    - Enrichit chaque chunk avec le titre de section courant et la référence d'article.
+    - Enrichit chaque chunk avec le fil d'Ariane hiérarchique et la référence d'article.
     """
     chunks: list[DocumentChunk] = []
-    current_section = "Préambule / Dispositions générales"
+    tracker = _LegalBreadcrumbTracker()
     current_article: str | None = None
     buffer: list[str] = []
     buffer_page: int | None = None
@@ -199,12 +289,13 @@ def build_chunks_from_blocks(
             sub_parts = _split_long_text(
                 combined, max_chars=max_chars, overlap_chars=overlap_chars
             )
+            breadcrumb = tracker.format_breadcrumb()
             for part in sub_parts:
                 chunks.append(
                     DocumentChunk.create(
                         doc_name=doc_name,
                         page_number=buffer_page,
-                        section_title=current_section,
+                        section_title=breadcrumb,
                         article_ref=current_article,
                         raw_text=part,
                         chunk_index=len(chunks),
@@ -214,34 +305,63 @@ def build_chunks_from_blocks(
         buffer_page = None
 
     for block in blocks:
-        clean_line = block.text.strip()
+        clean_line = " ".join(block.text.split())
         if not clean_line:
             continue
 
-        # 1. Détection d'un titre de chapitre / section
-        if block.is_heading and not ARTICLE_PATTERN.match(clean_line):
-            flush_buffer()
-            current_section = " ".join(clean_line.split())[:180]
-            current_article = None
-            continue
-
-        # 2. Détection d'un nouvel article juridique (ex. "Article 167")
+        # 1. Détection d'un nouvel article juridique (ex. "Article 387")
         article_match = ARTICLE_PATTERN.match(clean_line)
         if article_match:
             flush_buffer()
+            tracker.clear_pending()
             current_article = article_match.group(1).title()
-            buffer = [clean_line]
+            buffer = [block.text.strip()]
             buffer_page = block.page_number
             continue
 
-        # 3. Ajout au tampon courant (ou flush si dépassement de taille ou changement de page)
-        projected_len = sum(len(x) for x in buffer) + len(clean_line)
+        # 2. Détection d'un titre juridique structurant (Partie/Livre/Titre/Chapitre/Section)
+        structural = _LegalBreadcrumbTracker.match_structural_level(clean_line)
+        is_structural_heading = structural is not None and (
+            block.is_heading
+            or (
+                not block.is_table
+                and len(clean_line) <= 140
+                and not clean_line.endswith((".", ";"))
+            )
+        )
+        if is_structural_heading and structural is not None:
+            flush_buffer()
+            level, is_bare = structural
+            tracker.update_structural(level, clean_line, is_bare=is_bare)
+            current_article = None
+            continue
+
+        # 3. Rattachement d'un sous-titre sur ligne suivante (ex. "LIVRE 4" puis "SOCIÉTÉ ANONYME")
+        if tracker.can_attach_subtitle(
+            clean_line, is_heading=block.is_heading, is_table=block.is_table
+        ):
+            flush_buffer()
+            tracker.attach_subtitle(clean_line)
+            current_article = None
+            continue
+
+        # 4. Autre titre non structurant (ne détruit pas les parents Partie/Livre/Titre)
+        if block.is_heading:
+            flush_buffer()
+            tracker.update_generic(clean_line)
+            current_article = None
+            continue
+
+        # 5. Contenu métier : ajout au tampon courant
+        tracker.clear_pending()
+        raw_block_text = block.text.strip()
+        projected_len = sum(len(x) for x in buffer) + len(raw_block_text)
         if buffer and (projected_len > max_chars or block.is_table):
             flush_buffer()
 
         if buffer_page is None:
             buffer_page = block.page_number
-        buffer.append(clean_line)
+        buffer.append(raw_block_text)
 
     flush_buffer()
     return chunks

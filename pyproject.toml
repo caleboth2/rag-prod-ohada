@@ -13,6 +13,7 @@ dependencies = [
     "qdrant-client>=1.12.0",
     "fastembed>=0.4.2",
     "pypdf>=7.4.0",
+    "cryptography>=51.0.1",
 ]
 
 [dependency-groups]

@@ -7,6 +7,7 @@ from qdrant_client import models
 
 from src.core.config import Settings
 from src.core.inference import IndustrialInferenceClient
+from src.retrieval.query_expansion import expand_ohada_query
 from src.retrieval.vector_store import OhadaVectorStore
 
 logger = logging.getLogger(__name__)
@@ -92,7 +93,7 @@ class HybridRerankRetriever:
             else self.settings.rerank_score_threshold
         )
 
-        # Mode 1 : Baseline vectorielle pure
+        # Mode 1 : Baseline vectorielle pure (requête brute non modifiée)
         if mode == RetrievalMode.DENSE_ONLY:
             points = await self.vector_store.search_dense(
                 query=query,
@@ -108,10 +109,15 @@ class HybridRerankRetriever:
                 latency_ms=round(elapsed_ms, 2),
             )
 
+        # Expansion déterministe des sigles OHADA pour aligner BM25 et Cross-Encoder
+        effective_query = expand_ohada_query(query)
+        if effective_query != query:
+            logger.debug("Requête enrichie : '%s' -> '%s'", query, effective_query)
+
         # Mode 2 : Recherche hybride RRF seule
         if mode == RetrievalMode.HYBRID_RRF:
             points = await self.vector_store.search_hybrid_rrf(
-                query=query,
+                query=effective_query,
                 limit=final_top_n,
                 prefetch_limit=self.settings.retrieval_prefetch_limit,
                 doc_filter=doc_filter,
@@ -127,7 +133,7 @@ class HybridRerankRetriever:
 
         # Mode 3 : Pipeline complet Hybride RRF (Top 20) + Cross-Encoder (Top 5)
         candidate_points = await self.vector_store.search_hybrid_rrf(
-            query=query,
+            query=effective_query,
             limit=self.settings.retrieval_rrf_limit,
             prefetch_limit=self.settings.retrieval_prefetch_limit,
             doc_filter=doc_filter,
@@ -147,7 +153,7 @@ class HybridRerankRetriever:
         ]
 
         reranked_hits = await self.inference_client.rerank(
-            query=query,
+            query=effective_query,
             documents=documents_to_rerank,
             top_n=final_top_n,
         )
