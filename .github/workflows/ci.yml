@@ -45,6 +45,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
 
+      - name: Create environment file for Docker Compose
+        run: cp .env.example .env
+
       - name: Validate docker-compose.yml (default profile)
         run: docker compose config --quiet
 
