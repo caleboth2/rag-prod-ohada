@@ -25,7 +25,8 @@ services:
     container_name: ohada-rag-api
     restart: unless-stopped
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       # Surcharge l'URL locale par le nom DNS du service Docker
       QDRANT_URL: http://qdrant:6333
