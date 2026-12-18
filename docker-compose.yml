@@ -7,7 +7,7 @@ services:
       - "6333:6333"
       - "6334:6334"
     volumes:
-      - qdrant_data:/qdrant/storage
+      - qdrant_storage:/qdrant/storage
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333'"]
       interval: 10s
@@ -85,7 +85,7 @@ services:
       - ohada-net
 
 volumes:
-  qdrant_data:
+  qdrant_storage:
     driver: local
 
 networks:
