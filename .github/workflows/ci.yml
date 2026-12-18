@@ -1,0 +1,66 @@
+name: CI — rag-prod-ohada
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-test:
+    name: Ruff & Pytest (Python 3.13)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install
+
+      - name: Install dependencies (without optional ingest extra)
+        run: uv sync --frozen
+
+      - name: Run Ruff lint
+        run: uv run --no-sync ruff check .
+
+      - name: Run Pytest suite
+        run: uv run --no-sync pytest -v
+
+  docker-validation:
+    name: Compose Config & Docker Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Validate docker-compose.yml (default profile)
+        run: docker compose config --quiet
+
+      - name: Validate docker-compose.yml (on-prem-gpu profile)
+        run: docker compose --profile on-prem-gpu config --quiet
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build FastAPI multi-stage image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          push: false
+          load: false
+          tags: rag-prod-ohada:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
