@@ -15,15 +15,6 @@ logger = logging.getLogger(__name__)
 
 T = TypeVar("T", bound=BaseModel)
 
-CLOUD_API_DOMAINS = (
-    "groq.com",
-    "googleapis.com",
-    "openai.com",
-    "openrouter.ai",
-    "together.xyz",
-    "fireworks.ai",
-)
-
 
 def _enforce_strict_schema(schema: dict[str, Any]) -> dict[str, Any]:
     """Rend le schéma JSON conforme au mode strict (Groq/OpenAI) sans blocage sur minLength."""
@@ -57,7 +48,7 @@ class IndustrialInferenceClient:
     Client d'inférence unifié pour architectures de production :
     - LLM : vLLM, SGLang, TGI, Groq, OpenRouter, OpenAI (/v1/chat/completions)
     - Embeddings : vLLM, Hugging Face TEI, Infinity, Gemini, OpenAI (/v1/embeddings)
-    - Reranker : Hugging Face TEI, vLLM, Jina, Cohere (/rerank) ou FastEmbed ONNX ('local')
+    - Reranker : HF TEI ('tei'), vLLM/Jina/Cohere ('standard') ou FastEmbed ONNX ('local')
     """
 
     def __init__(self, settings: Settings) -> None:
@@ -79,6 +70,22 @@ class IndustrialInferenceClient:
             timeout=httpx.Timeout(20.0, connect=5.0),
             headers={"Authorization": f"Bearer {settings.reranker_api_key}"},
         )
+
+    def _resolve_reranker_provider(self) -> str:
+        """Détermine le contrat /rerank actif ('local', 'tei' ou 'standard')."""
+        configured = self.settings.reranker_provider.strip().lower()
+        base_url = self.settings.reranker_base_url.strip().lower()
+
+        if configured == "local" or base_url == "local":
+            return "local"
+        if configured == "tei":
+            return "tei"
+        if configured == "standard":
+            return "standard"
+        # Mode 'auto' : bascule sur TEI si l'URL mentionne explicitement 'tei'
+        if "tei" in base_url:
+            return "tei"
+        return "standard"
 
     async def embed_texts(self, texts: list[str]) -> list[list[float]]:
         """Vectorise une liste de textes via /v1/embeddings avec gestion des quotas cloud."""
@@ -130,13 +137,10 @@ class IndustrialInferenceClient:
         response_schema: type[T],
     ) -> T:
         """
-        Génère une réponse JSON contrainte par un schéma Pydantic.
-        Active guided_json pour vLLM/SGLang et utilise response_format pour les APIs cloud.
+        Génère une réponse JSON contrainte par un schéma Pydantic via le contrat standard
+        response_format (compatible vLLM v0.12+, SGLang, OpenAI, Groq, OpenRouter).
         """
         json_schema = _enforce_strict_schema(response_schema.model_json_schema())
-        is_cloud_api = any(
-            domain in self.settings.llm_base_url for domain in CLOUD_API_DOMAINS
-        )
 
         request_kwargs: dict[str, Any] = {
             "model": self.settings.llm_model,
@@ -158,9 +162,6 @@ class IndustrialInferenceClient:
 
         if "gpt-oss" in self.settings.llm_model.lower():
             request_kwargs["reasoning_effort"] = "low"
-
-        if not is_cloud_api:
-            request_kwargs["extra_body"] = {"guided_json": json_schema}
 
         for attempt in range(1, 5):
             try:
@@ -197,12 +198,18 @@ class IndustrialInferenceClient:
         top_n: int = 5,
     ) -> list[RerankResult]:
         """
-        Réordonne les candidats via Cross-Encoder local ONNX ('local') ou serveur HTTP (/rerank).
+        Réordonne les candidats via :
+        - FastEmbed ONNX ('local')
+        - Hugging Face TEI /rerank ('tei' : champ 'texts' + 'truncate')
+        - vLLM / Jina / Cohere /rerank ('standard' : champs 'model', 'documents', 'top_n')
         """
         if not documents:
             return []
 
-        if self.settings.reranker_base_url.strip().lower() == "local":
+        provider = self._resolve_reranker_provider()
+        safe_docs = [doc if doc.strip() else " " for doc in documents]
+
+        if provider == "local":
             if self._local_reranker is None:
                 from fastembed.rerank.cross_encoder import TextCrossEncoder
 
@@ -211,7 +218,7 @@ class IndustrialInferenceClient:
                 )
 
             raw_scores = await asyncio.to_thread(
-                lambda: list(self._local_reranker.rerank(query, documents))
+                lambda: list(self._local_reranker.rerank(query, safe_docs))
             )
             parsed = [
                 RerankResult(
@@ -223,16 +230,23 @@ class IndustrialInferenceClient:
             parsed.sort(key=lambda r: r.score, reverse=True)
             return parsed[:top_n]
 
-        model_name = self.settings.reranker_model
-        if "jina.ai" in self.settings.reranker_base_url:
-            model_name = model_name.removeprefix("jinaai/")
+        if provider == "tei":
+            payload: dict[str, Any] = {
+                "query": query,
+                "texts": safe_docs,
+                "truncate": True,
+            }
+        else:
+            model_name = self.settings.reranker_model
+            if "jina.ai" in self.settings.reranker_base_url:
+                model_name = model_name.removeprefix("jinaai/")
+            payload = {
+                "model": model_name,
+                "query": query,
+                "documents": safe_docs,
+                "top_n": min(top_n, len(safe_docs)),
+            }
 
-        payload = {
-            "model": model_name,
-            "query": query,
-            "documents": [doc if doc.strip() else " " for doc in documents],
-            "top_n": min(top_n, len(documents)),
-        }
         response = await self.http_client.post(
             self.settings.reranker_base_url,
             json=payload,
@@ -246,7 +260,11 @@ class IndustrialInferenceClient:
         parsed = [
             RerankResult(
                 index=item["index"],
-                score=float(item.get("score") or item.get("relevance_score", 0.0)),
+                score=float(
+                    item["score"]
+                    if "score" in item and item["score"] is not None
+                    else item.get("relevance_score", 0.0)
+                ),
             )
             for item in raw_results
         ]

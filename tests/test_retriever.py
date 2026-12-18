@@ -68,7 +68,9 @@ async def test_hybrid_rerank_promotes_exact_article_and_filters_noise(test_setti
 
     def _mock_rerank(request: httpx.Request) -> httpx.Response:
         payload = json.loads(request.content)
-        docs: list[str] = payload["documents"]
+        assert "documents" not in payload
+        assert payload.get("truncate") is True
+        docs: list[str] = payload["texts"]
         results = []
         for idx, doc in enumerate(docs):
             score = 0.92 if "trente (30) jours" in doc else 0.10
@@ -137,7 +139,10 @@ async def test_out_of_scope_query_returns_empty_chunks_below_threshold(test_sett
 
     def _mock_low_rerank(request: httpx.Request) -> httpx.Response:
         payload = json.loads(request.content)
-        results = [{"index": idx, "score": 0.04} for idx in range(len(payload["documents"]))]
+        assert "documents" not in payload
+        assert payload.get("truncate") is True
+        assert "documents" not in payload
+        results = [{"index": idx, "score": 0.04} for idx in range(len(payload["texts"]))]
         return httpx.Response(200, json=results)
 
     respx.post("http://mock-tei-rerank:8003/rerank").mock(side_effect=_mock_low_rerank)

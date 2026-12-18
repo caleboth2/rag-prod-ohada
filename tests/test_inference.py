@@ -54,7 +54,9 @@ async def test_embed_texts_preserves_order(test_settings: Settings):
 
 
 @respx.mock
-async def test_generate_structured_sends_guided_json_for_vllm(test_settings: Settings):
+async def test_generate_structured_uses_response_format_without_guided_json(
+    test_settings: Settings,
+):
     expected_payload = {
         "answer": "Le délai de prescription est de 5 ans.",
         "page": 42,
@@ -88,17 +90,19 @@ async def test_generate_structured_sends_guided_json_for_vllm(test_settings: Set
             response_schema=MockCitationResponse,
         )
 
-    # Vérifie que guided_json a bien été transmis au serveur vLLM
     sent_body = json.loads(route.calls.last.request.content)
-    assert "guided_json" in sent_body
+    assert "guided_json" not in sent_body
+    assert sent_body["response_format"]["type"] == "json_schema"
+    assert sent_body["response_format"]["json_schema"]["name"] == "MockCitationResponse"
+    assert sent_body["response_format"]["json_schema"]["strict"] is True
     assert result.page == 42
     assert result.is_answerable is True
 
 
 @respx.mock
 async def test_rerank_supports_hf_tei_and_vllm_formats(test_settings: Settings):
-    # Test 1 : Format Hugging Face TEI (liste directe)
-    respx.post("http://mock-tei-rerank:8003/rerank").mock(
+    # Test 1 : Contrat Hugging Face TEI (requête 'texts', réponse liste directe)
+    tei_route = respx.post("http://mock-tei-rerank:8003/rerank").mock(
         return_value=httpx.Response(
             200,
             json=[
@@ -111,11 +115,23 @@ async def test_rerank_supports_hf_tei_and_vllm_formats(test_settings: Settings):
     async with IndustrialInferenceClient(test_settings) as client:
         results_tei = await client.rerank("article 309", ["doc0", "doc1", "doc2"], top_n=2)
 
+    tei_body = json.loads(tei_route.calls.last.request.content)
+    assert tei_body == {
+        "query": "article 309",
+        "texts": ["doc0", "doc1", "doc2"],
+        "truncate": True,
+    }
     assert results_tei[0].index == 2
     assert results_tei[0].score == pytest.approx(0.94)
 
-    # Test 2 : Format vLLM / Cohere / Jina ({"results": [...]})
-    respx.post("http://mock-tei-rerank:8003/rerank").mock(
+    # Test 2 : Contrat vLLM / Cohere / Jina (requête 'documents', réponse {"results": [...]})
+    vllm_settings = test_settings.model_copy(
+        update={
+            "reranker_base_url": "http://mock-vllm-rerank:8003/rerank",
+            "reranker_provider": "standard",
+        }
+    )
+    vllm_route = respx.post("http://mock-vllm-rerank:8003/rerank").mock(
         return_value=httpx.Response(
             200,
             json={
@@ -127,8 +143,15 @@ async def test_rerank_supports_hf_tei_and_vllm_formats(test_settings: Settings):
         )
     )
 
-    async with IndustrialInferenceClient(test_settings) as client:
+    async with IndustrialInferenceClient(vllm_settings) as client:
         results_vllm = await client.rerank("article 309", ["doc0", "doc1"], top_n=2)
 
+    vllm_body = json.loads(vllm_route.calls.last.request.content)
+    assert vllm_body == {
+        "model": "BAAI/bge-reranker-v2-m3",
+        "query": "article 309",
+        "documents": ["doc0", "doc1"],
+        "top_n": 2,
+    }
     assert results_vllm[0].index == 1
     assert results_vllm[0].score == pytest.approx(0.88)
